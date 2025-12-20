@@ -12,9 +12,22 @@ with open("../ml/stack_model.pkl", "rb") as f:
 with open("../ml/label_encoder.pkl", "rb") as f:
     le = pickle.load(f)
 
-def predict_crop(model_name, inputs):
-    data = pd.DataFrame([inputs])
+def add_engineered_features(inputs):
+    """Add engineered features to the inputs dictionary"""
+    inputs = inputs.copy()
+    
+    # Add engineered features
+    inputs["rainfall_intensity"] = inputs["rainfall"] / 10
+    inputs["temperature_category"] = 1 if inputs["temperature"] < 20 else (2 if inputs["temperature"] < 30 else 3)
+    inputs["humidity_category"] = 1 if inputs["humidity"] < 40 else (2 if inputs["humidity"] < 70 else 3)
+    
+    return inputs
 
+def predict_crop(model_name, inputs):
+    # Add engineered features
+    inputs = add_engineered_features(inputs)
+    
+    data = pd.DataFrame([inputs])
 
     if model_name == "Random Forest":
         model = rf_model
@@ -89,6 +102,40 @@ if section == "Predict Crop":
     }
 
     if st.button("🔍 Predict Crop", use_container_width=True):
+        # Show engineered features
+        inputs_with_features = add_engineered_features(inputs)
+        
+        st.markdown("---")
+        st.markdown("### 📊 Engineered Features")
+        col1, col2, col3 = st.columns(3)
+        
+        with col1:
+            st.metric(
+                "🌧️ Rainfall Intensity",
+                f"{inputs_with_features['rainfall_intensity']:.2f}",
+                help="Calculated as rainfall / 10"
+            )
+        
+        temp_cat = inputs_with_features['temperature_category']
+        temp_label = "Cold (<20°C)" if temp_cat == 1 else ("Moderate (20-30°C)" if temp_cat == 2 else "Hot (≥30°C)")
+        with col2:
+            st.metric(
+                "🌡️ Temperature Category",
+                f"{temp_cat}",
+                help=temp_label
+            )
+        
+        humidity_cat = inputs_with_features['humidity_category']
+        humidity_label = "Dry (<40%)" if humidity_cat == 1 else ("Moderate (40-70%)" if humidity_cat == 2 else "Humid (≥70%)")
+        with col3:
+            st.metric(
+                "💧 Humidity Category",
+                f"{humidity_cat}",
+                help=humidity_label
+            )
+        
+        st.markdown("---")
+        
         crop = predict_crop(model_choice, inputs)
         st.success(f"### 🌾 Recommended Crop: **{crop.upper()}**")
 

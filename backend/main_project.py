@@ -9,8 +9,21 @@ with open("../ml/label_encoder.pkl", "rb") as f:
     
 with open("../ml/stack_model.pkl", "rb") as f:
     stack_model = pickle.load(f)
+
+def add_engineered_features(sample):
+    """Add engineered features to the sample dictionary"""
+    sample = sample.copy()
+    
+    # Add engineered features
+    sample["rainfall_intensity"] = sample["rainfall"] / 10
+    sample["temperature_category"] = 1 if sample["temperature"] < 20 else (2 if sample["temperature"] < 30 else 3)
+    sample["humidity_category"] = 1 if sample["humidity"] < 40 else (2 if sample["humidity"] < 70 else 3)
+    
+    return sample
     
 def predict_crop(model_name, sample):
+    # Add engineered features
+    sample = add_engineered_features(sample)
     
     data = pd.DataFrame([sample])
     
@@ -23,7 +36,8 @@ def predict_crop(model_name, sample):
     else:
         raise ValueError("Invalid model selected")
     
-    if hasattr(model, "feature_name_in_"):
+    # Ensure feature order matches training
+    if hasattr(model, "feature_names_in_"):
         data = data[model.feature_names_in_]
         
     prediction = model.predict(data)
@@ -83,6 +97,19 @@ sample = {
     "monsoon_temp": 27,
     "post_monsoon_temp": 22
 }
+
+# Show engineered features before prediction
+sample_with_features = add_engineered_features(sample)
+print("\n📊 Engineered Features Added:")
+print("--------------------------------")
+print(f"  🌧️  Rainfall Intensity: {sample_with_features['rainfall_intensity']:.2f} (rainfall/10)")
+temp_cat = sample_with_features['temperature_category']
+temp_label = "Cold (<20°C)" if temp_cat == 1 else ("Moderate (20-30°C)" if temp_cat == 2 else "Hot (≥30°C)")
+print(f"  🌡️  Temperature Category: {temp_cat} - {temp_label}")
+humidity_cat = sample_with_features['humidity_category']
+humidity_label = "Dry (<40%)" if humidity_cat == 1 else ("Moderate (40-70%)" if humidity_cat == 2 else "Humid (≥70%)")
+print(f"  💧 Humidity Category: {humidity_cat} - {humidity_label}")
+print("--------------------------------")
 
 result = predict_crop(selected_model, sample)
 

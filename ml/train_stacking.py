@@ -18,6 +18,15 @@ crop["pre_may_temp"] = 26
 crop["monsoon_temp"] = 27
 crop["post_monsoon_temp"] = 22
 
+# Feature Engineering: Add new engineered features
+crop["rainfall_intensity"] = crop["rainfall"] / 10
+crop["temperature_category"] = crop["temperature"].apply(
+    lambda x: 1 if x < 20 else (2 if x < 30 else 3)
+)
+crop["humidity_category"] = crop["humidity"].apply(
+    lambda x: 1 if x < 40 else (2 if x < 70 else 3)
+)
+
 from sklearn.preprocessing import LabelEncoder #
 
 le = LabelEncoder()
@@ -176,6 +185,14 @@ rf_search.fit(X_train, Y_train)
 print(f"Best RF params: {rf_search.best_params_}")
 rf_model = rf_search.best_estimator_
 rf_model.fit(X_train, Y_train)
+
+print("\n📊 Engineered Features Added to Dataset:")
+print("--------------------------------")
+print(f"  🌧️  rainfall_intensity: rainfall / 10")
+print(f"  🌡️  temperature_category: 1 (Cold <20°C), 2 (Moderate 20-30°C), 3 (Hot ≥30°C)")
+print(f"  💧 humidity_category: 1 (Dry <40%), 2 (Moderate 40-70%), 3 (Humid ≥70%)")
+print(f"  📋 Total Features: {len(X_train.columns)}")
+print("--------------------------------")
 
 print("\n===== CLEAN MODEL ACCURACY COMPARISON =====")
 
