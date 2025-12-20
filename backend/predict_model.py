@@ -59,3 +59,4 @@ result = predict_crop(selected_model, sample)
 
 print(f"\nModel Used: {selected_model.upper()}")
 print("Recommended Crop:", result)
+# gii
