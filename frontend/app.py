@@ -48,11 +48,61 @@ st.set_page_config(
     page_icon="🌾",
 )
 
+# Custom CSS for modern UI
+st.markdown("""
+    <style>
+    .metric-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        padding: 1rem;
+        border-radius: 10px;
+        color: white;
+        margin: 0.5rem 0;
+    }
+    .accuracy-card {
+        padding: 1.5rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin: 1rem 0;
+    }
+    .summary-box {
+        background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        padding: 1.5rem;
+        border-radius: 10px;
+        border-left: 4px solid #667eea;
+        margin: 1rem 0;
+        color: #2c3e50;
+    }
+    .summary-box h4 {
+        color: #1a252f;
+        margin-bottom: 1rem;
+        font-weight: 600;
+    }
+    .summary-box p {
+        color: #34495e;
+        margin: 0.5rem 0;
+        line-height: 1.6;
+    }
+    .summary-box strong {
+        color: #2c3e50;
+        font-weight: 600;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
 st.sidebar.title("🌾 Navigation")
 section = st.sidebar.radio(
     "Select Section",
     ["Predict Crop", "Model Comparison", "Project Info", "Dataset Overview"]
 )
+
+st.sidebar.markdown("---")
+
+# Model selection tracking in sidebar
+if 'selected_model' not in st.session_state:
+    st.session_state.selected_model = "Not Selected"
+
+st.sidebar.markdown("### 📊 Model Status")
+st.sidebar.info(f"**Model Selected:**\n{st.session_state.selected_model}")
 
 st.sidebar.markdown("---")
 st.sidebar.write("Developed by: **Abhishek Shukla**")
@@ -101,7 +151,10 @@ if section == "Predict Crop":
         "post_monsoon_temp": 22
     }
 
-    if st.button("🔍 Predict Crop", use_container_width=True):
+    if st.button("🔍 Predict Crop", use_container_width=True, type="primary"):
+        # Update session state for sidebar
+        st.session_state.selected_model = model_choice
+        
         # Show engineered features
         inputs_with_features = add_engineered_features(inputs)
         
@@ -136,22 +189,81 @@ if section == "Predict Crop":
         
         st.markdown("---")
         
+        # Prediction
         crop = predict_crop(model_choice, inputs)
+        
+        # Prediction Result
         st.success(f"### 🌾 Recommended Crop: **{crop.upper()}**")
+        
+        # Summary Section
+        st.markdown("---")
+        st.markdown("### 📋 Prediction Summary")
+        
+        summary_col1, summary_col2 = st.columns(2)
+        
+        with summary_col1:
+            st.markdown("""
+            <div class="summary-box">
+                <h4 style="color: #1a252f; margin-bottom: 1rem; font-weight: 600;">🌱 Input Parameters</h4>
+                <p style="color: #34495e; margin: 0.5rem 0; line-height: 1.6;"><strong style="color: #2c3e50; font-weight: 600;">Soil Nutrients:</strong> N={}, P={}, K={}</p>
+                <p style="color: #34495e; margin: 0.5rem 0; line-height: 1.6;"><strong style="color: #2c3e50; font-weight: 600;">Climate:</strong> Temp={}°C, Humidity={}%, pH={}</p>
+                <p style="color: #34495e; margin: 0.5rem 0; line-height: 1.6;"><strong style="color: #2c3e50; font-weight: 600;">Rainfall:</strong> {} mm</p>
+            </div>
+            """.format(N, P, K, temperature, humidity, ph, rainfall), unsafe_allow_html=True)
+        
+        with summary_col2:
+            st.markdown("""
+            <div class="summary-box">
+                <h4 style="color: #1a252f; margin-bottom: 1rem; font-weight: 600;">🤖 Model Information</h4>
+                <p style="color: #34495e; margin: 0.5rem 0; line-height: 1.6;"><strong style="color: #2c3e50; font-weight: 600;">Model Used:</strong> {}</p>
+                <p style="color: #34495e; margin: 0.5rem 0; line-height: 1.6;"><strong style="color: #2c3e50; font-weight: 600;">Prediction:</strong> {}</p>
+                <p style="color: #34495e; margin: 0.5rem 0; line-height: 1.6;"><strong style="color: #2c3e50; font-weight: 600;">Features Analyzed:</strong> 20 features</p>
+            </div>
+            """.format(model_choice, crop.upper()), unsafe_allow_html=True)
 
 
 elif section == "Model Comparison":
     st.title("📊 Model Accuracy Comparison")
+    st.markdown("### Performance metrics for all trained models")
 
-    st.write("Comparison between Random Forest and Stacking Model:")
+    # Model accuracy data
+    models_data = {
+        "Logistic Regression": {"accuracy": 0.96, "color": "#FF6B6B"},
+        "Decision Tree": {"accuracy": 0.986, "color": "#4ECDC4"},
+        "SVM": {"accuracy": 0.968, "color": "#45B7D1"},
+        "Stacking": {"accuracy": 0.990, "color": "#FFA07A"},
+        "Random Forest": {"accuracy": 0.993, "color": "#98D8C8"}
+    }
 
+    # Display colored cards for each model
+    cols = st.columns(5)
+    for idx, (model_name, data) in enumerate(models_data.items()):
+        with cols[idx]:
+            accuracy_pct = data["accuracy"] * 100
+            st.markdown(f"""
+            <div class="accuracy-card" style="background: linear-gradient(135deg, {data['color']}15 0%, {data['color']}30 100%); 
+                                            border-left: 4px solid {data['color']};">
+                <h4 style="margin: 0; color: {data['color']};">{model_name}</h4>
+                <h2 style="margin: 0.5rem 0; color: {data['color']};">{accuracy_pct:.1f}%</h2>
+                <p style="margin: 0; font-size: 0.85rem; color: #666;">Accuracy</p>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # Bar chart
     df = pd.DataFrame({
-        "Model": ["Logistic Regression", "Decision Tree", "SVM", "Stacking", "Random Forest"],
-        "Accuracy": [0.96, 0.986, 0.968, 0.990, 0.993]
+        "Model": list(models_data.keys()),
+        "Accuracy": [data["accuracy"] for data in models_data.values()]
     })
 
-    st.bar_chart(df.set_index("Model"))
-    st.info("Random Forest performs the best overall, while Stacking closely follows.")
+    st.bar_chart(df.set_index("Model"), height=400)
+    
+    # Best model highlight
+    best_model = max(models_data.items(), key=lambda x: x[1]["accuracy"])
+    st.success(f"🏆 **Best Model:** {best_model[0]} with {best_model[1]['accuracy']*100:.1f}% accuracy")
+    
+    st.info("💡 **Note:** Random Forest performs the best overall, while Stacking closely follows with 99.0% accuracy.")
 
 elif section == "Project Info":
     st.title("📘 Project Documentation")
