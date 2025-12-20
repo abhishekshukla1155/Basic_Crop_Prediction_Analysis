@@ -1135,6 +1135,21 @@ Meta Model:
 | SVM | ~97.0% | 96.8% | Good for non-linear patterns |
 | Logistic Regression | ~96.2% | 96.0% | Baseline linear model |
 
+### Hyperparameter Tuning (GridSearchCV)
+
+`ml/train_stacking.py` runs lightweight GridSearchCV on key models and prints best parameters:
+
+- Logistic Regression (with StandardScaler)  
+  - Grid: `C ∈ {0.5, 1.0, 2.0}`, penalty `l2`, solver `lbfgs`
+- SVM (with StandardScaler, probability=True)  
+  - Grid: `C ∈ {0.5, 1.0, 2.0}`, `gamma ∈ {scale, auto}`, kernel `rbf`
+- Decision Tree  
+  - Grid: `max_depth ∈ {None, 10, 20}`, `min_samples_split ∈ {2, 5}`, `min_samples_leaf ∈ {1, 2}`
+- Random Forest  
+  - Grid: `n_estimators ∈ {100, 200}`, `max_depth ∈ {None, 20}`, `min_samples_leaf ∈ {1, 2}`, `max_features ∈ {sqrt, log2}`
+
+Each search uses `cv=3` and `n_jobs=-1`, then fits the best estimators before training the stacking ensemble.
+
 ## 👨‍💻 Author
 
 **Abhishek Shukla**  

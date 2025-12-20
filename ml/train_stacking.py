@@ -41,6 +41,7 @@ from sklearn.preprocessing import StandardScaler #
 scaler = StandardScaler()
 
 from sklearn.pipeline import Pipeline
+from sklearn.model_selection import GridSearchCV
 
 pipe_lr = Pipeline(
     steps=[
@@ -54,6 +55,23 @@ pipe_lr = Pipeline(
     memory=None,
     verbose=False
 )
+
+print("\n===== GRID SEARCH: Logistic Regression =====")
+lr_param_grid = {
+    "lr__C": [0.5, 1.0, 2.0],
+    "lr__penalty": ["l2"],
+    "lr__solver": ["lbfgs"]
+}
+lr_search = GridSearchCV(
+    estimator=pipe_lr,
+    param_grid=lr_param_grid,
+    cv=3,
+    n_jobs=-1,
+    verbose=0
+)
+lr_search.fit(X_train, Y_train)
+print(f"Best LR params: {lr_search.best_params_}")
+pipe_lr = lr_search.best_estimator_
 
 pipe_svm = Pipeline(
     steps=[
@@ -70,10 +88,44 @@ pipe_svm = Pipeline(
     verbose=False
 )
 
+print("\n===== GRID SEARCH: SVM =====")
+svm_param_grid = {
+    "svm__C": [0.5, 1.0, 2.0],
+    "svm__gamma": ["scale", "auto"],
+    "svm__kernel": ["rbf"]
+}
+svm_search = GridSearchCV(
+    estimator=pipe_svm,
+    param_grid=svm_param_grid,
+    cv=3,
+    n_jobs=-1,
+    verbose=0
+)
+svm_search.fit(X_train, Y_train)
+print(f"Best SVM params: {svm_search.best_params_}")
+pipe_svm = svm_search.best_estimator_
+
 model_dt = DecisionTreeClassifier(
     random_state=42,
     ccp_alpha=0.0
 )
+
+print("\n===== GRID SEARCH: Decision Tree =====")
+dt_param_grid = {
+    "max_depth": [None, 10, 20],
+    "min_samples_split": [2, 5],
+    "min_samples_leaf": [1, 2]
+}
+dt_search = GridSearchCV(
+    estimator=model_dt,
+    param_grid=dt_param_grid,
+    cv=3,
+    n_jobs=-1,
+    verbose=0
+)
+dt_search.fit(X_train, Y_train)
+print(f"Best DT params: {dt_search.best_params_}")
+model_dt = dt_search.best_estimator_
 
 final_lr = Pipeline(
     steps=[
@@ -105,11 +157,24 @@ model_dt.fit(X_train, Y_train)
 pipe_svm.fit(X_train, Y_train)
 stack_model.fit(X_train, Y_train)
 
-rf_model = RandomForestClassifier(
-    random_state=42,
-    min_samples_leaf=1,
-    max_features="sqrt"
+print("\n===== GRID SEARCH: Random Forest =====")
+rf_model = RandomForestClassifier(random_state=42)
+rf_param_grid = {
+    "n_estimators": [100, 200],
+    "max_depth": [None, 20],
+    "min_samples_leaf": [1, 2],
+    "max_features": ["sqrt", "log2"]
+}
+rf_search = GridSearchCV(
+    estimator=rf_model,
+    param_grid=rf_param_grid,
+    cv=3,
+    n_jobs=-1,
+    verbose=0
 )
+rf_search.fit(X_train, Y_train)
+print(f"Best RF params: {rf_search.best_params_}")
+rf_model = rf_search.best_estimator_
 rf_model.fit(X_train, Y_train)
 
 print("\n===== CLEAN MODEL ACCURACY COMPARISON =====")
