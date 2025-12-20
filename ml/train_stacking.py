@@ -3,6 +3,42 @@ import numpy as np
 
 from sklearn.metrics import accuracy_score
 
+# Utilities for persistent models & metadata so missing libraries don't produce 'N/A'
+import os
+import json
+import pickle
+import importlib
+import datetime
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+MODELS_DIR = os.path.join(BASE_DIR, "saved_models")
+
+os.makedirs(MODELS_DIR, exist_ok=True)
+
+
+def is_pkg_available(pkg_name):
+    """Return True if a package is importable in the current interpreter."""
+    return importlib.util.find_spec(pkg_name) is not None
+
+
+def save_model_and_meta(model, model_path, meta_path, accuracy, params):
+    with open(model_path, "wb") as f:
+        pickle.dump(model, f)
+    meta = {
+        "accuracy": float(accuracy) if accuracy is not None else None,
+        "params": params,
+        "saved_at": datetime.datetime.utcnow().isoformat()
+    }
+    with open(meta_path, "w") as f:
+        json.dump(meta, f)
+
+
+def load_meta(meta_path):
+    if os.path.exists(meta_path):
+        with open(meta_path, "r") as f:
+            return json.load(f)
+    return None
+
 
 crop =pd.read_csv('/Users/abhishekshukla/Documents/UNI_PROJECT/CROP_PREDICTION_ANALYSIS/ml/Crop_recommendation.csv')
 
@@ -138,9 +174,9 @@ pipe_lr = Pipeline(
 print("\n===== GRID SEARCH: Logistic Regression =====")
 lr_param_grid = {
     "lr__C": [0.5, 1.0, 2.0],
-    "lr__penalty": ["l2"],
     "lr__solver": ["lbfgs"]
 }
+# Note: penalty='l2' is default for lbfgs solver, removed to avoid deprecation warning
 lr_search = GridSearchCV(
     estimator=pipe_lr,
     param_grid=lr_param_grid,
@@ -221,6 +257,36 @@ final_lr = Pipeline(
 
 from sklearn.ensemble import RandomForestClassifier, StackingClassifier
 
+# Import gradient boosting models
+try:
+    from xgboost import XGBClassifier
+    XGBOOST_AVAILABLE = True
+except ImportError:
+    XGBOOST_AVAILABLE = False
+    print("⚠️  XGBoost not available. Install with: pip install xgboost")
+
+try:
+    from lightgbm import LGBMClassifier
+    LIGHTGBM_AVAILABLE = True
+except ImportError:
+    LIGHTGBM_AVAILABLE = False
+    print("⚠️  LightGBM not available. Install with: pip install lightgbm")
+
+try:
+    from catboost import CatBoostClassifier
+    CATBOOST_AVAILABLE = True
+except ImportError:
+    CATBOOST_AVAILABLE = False
+    print("⚠️  CatBoost not available. Install with: pip install catboost")
+
+# Provide a sklearn-compatible wrapper so GridSearchCV can detect estimator tags
+if CATBOOST_AVAILABLE:
+    from sklearn.base import BaseEstimator, ClassifierMixin
+
+    class CatBoostSklearn(CatBoostClassifier, BaseEstimator, ClassifierMixin):
+        """Wrapper to add scikit-learn estimator tags for compatibility with GridSearchCV."""
+        pass
+
 stack_model = StackingClassifier(
     estimators=[
         ("lr", pipe_lr),
@@ -256,6 +322,123 @@ print(f"Best RF params: {rf_search.best_params_}")
 rf_model = rf_search.best_estimator_
 rf_model.fit(X_train, Y_train)
 
+# ===== NEW MODELS: XGBoost, LightGBM, CatBoost =====
+
+# XGBoost Classifier
+xgb_model_path = os.path.join(MODELS_DIR, "xgb_model.pkl")
+xgb_meta_path = os.path.join(MODELS_DIR, "xgb_model_meta.json")
+if XGBOOST_AVAILABLE:
+    print("\n===== GRID SEARCH: XGBoost =====")
+    xgb_model = XGBClassifier(random_state=42, eval_metric='mlogloss')
+    # Note: use_label_encoder parameter removed (deprecated in newer XGBoost versions)
+    xgb_param_grid = {
+        "n_estimators": [100, 200],
+        "max_depth": [3, 5, 7],
+        "learning_rate": [0.1, 0.2],
+        "subsample": [0.8, 1.0]
+    }
+    xgb_search = GridSearchCV(
+        estimator=xgb_model,
+        param_grid=xgb_param_grid,
+        cv=3,
+        n_jobs=-1,
+        verbose=0
+    )
+    xgb_search.fit(X_train, Y_train)
+    print(f"Best XGBoost params: {xgb_search.best_params_}")
+    xgb_model = xgb_search.best_estimator_
+    xgb_model.fit(X_train, Y_train)
+    # Save model and metadata (accuracy on test set)
+    try:
+        acc = accuracy_score(Y_test, xgb_model.predict(X_test))
+    except Exception:
+        acc = None
+    save_model_and_meta(xgb_model, xgb_model_path, xgb_meta_path, acc, xgb_search.best_params_)
+else:
+    # Library not available — try to load saved metadata if present
+    meta = load_meta(xgb_meta_path)
+    if meta is not None:
+        print("\nℹ️  XGBoost not installed, using saved model metadata.")
+        xgb_model = None
+    else:
+        xgb_model = None
+        print("\n⚠️  XGBoost skipped - not available")
+
+# LightGBM Classifier
+lgbm_model_path = os.path.join(MODELS_DIR, "lgbm_model.pkl")
+lgbm_meta_path = os.path.join(MODELS_DIR, "lgbm_model_meta.json")
+if LIGHTGBM_AVAILABLE:
+    print("\n===== GRID SEARCH: LightGBM =====")
+    lgbm_model = LGBMClassifier(random_state=42, verbose=-1)
+    lgbm_param_grid = {
+        "n_estimators": [100, 200],
+        "max_depth": [3, 5, 7],
+        "learning_rate": [0.1, 0.2],
+        "num_leaves": [31, 50]
+    }
+    lgbm_search = GridSearchCV(
+        estimator=lgbm_model,
+        param_grid=lgbm_param_grid,
+        cv=3,
+        n_jobs=-1,
+        verbose=0
+    )
+    lgbm_search.fit(X_train, Y_train)
+    print(f"Best LightGBM params: {lgbm_search.best_params_}")
+    lgbm_model = lgbm_search.best_estimator_
+    lgbm_model.fit(X_train, Y_train)
+    try:
+        acc = accuracy_score(Y_test, lgbm_model.predict(X_test))
+    except Exception:
+        acc = None
+    save_model_and_meta(lgbm_model, lgbm_model_path, lgbm_meta_path, acc, lgbm_search.best_params_)
+else:
+    meta = load_meta(lgbm_meta_path)
+    if meta is not None:
+        print("\nℹ️  LightGBM not installed, using saved model metadata.")
+        lgbm_model = None
+    else:
+        lgbm_model = None
+        print("\n⚠️  LightGBM skipped - not available")
+
+# CatBoost Classifier
+cat_model_path = os.path.join(MODELS_DIR, "catboost_model.pkl")
+cat_meta_path = os.path.join(MODELS_DIR, "catboost_model_meta.json")
+if CATBOOST_AVAILABLE:
+    print("\n===== GRID SEARCH: CatBoost =====")
+    # Use sklearn wrapper to ensure compatibility with GridSearchCV and sklearn's tagging system
+    catboost_model = CatBoostSklearn(random_state=42, verbose=False)
+    catboost_param_grid = {
+        "iterations": [100, 200],
+        "depth": [4, 6, 8],
+        "learning_rate": [0.1, 0.2],
+        "l2_leaf_reg": [1, 3]
+    }
+    catboost_search = GridSearchCV(
+        estimator=catboost_model,
+        param_grid=catboost_param_grid,
+        cv=3,
+        n_jobs=-1,
+        verbose=0
+    )
+    catboost_search.fit(X_train, Y_train)
+    print(f"Best CatBoost params: {catboost_search.best_params_}")
+    catboost_model = catboost_search.best_estimator_
+    catboost_model.fit(X_train, Y_train)
+    try:
+        acc = accuracy_score(Y_test, catboost_model.predict(X_test))
+    except Exception:
+        acc = None
+    save_model_and_meta(catboost_model, cat_model_path, cat_meta_path, acc, catboost_search.best_params_)
+else:
+    meta = load_meta(cat_meta_path)
+    if meta is not None:
+        print("\nℹ️  CatBoost not installed, using saved model metadata.")
+        catboost_model = None
+    else:
+        catboost_model = None
+        print("\n⚠️  CatBoost skipped - not available")
+
 print("\n📊 Engineered Features Added to Dataset:")
 print("--------------------------------")
 print(f"  🌧️  rainfall_intensity: rainfall / 10")
@@ -280,6 +463,68 @@ print(f"4. STACKING Model Accuracy:      {acc_stack}")
 
 acc_rf = accuracy_score(Y_test, rf_model.predict(X_test))
 print(f"5. Random Forest Accuracy:       {acc_rf}")
+
+# New models accuracy
+if XGBOOST_AVAILABLE and xgb_model is not None:
+    acc_xgb = accuracy_score(Y_test, xgb_model.predict(X_test))
+    print(f"6. XGBoost Accuracy:              {acc_xgb}")
+else:
+    acc_xgb = None
+
+if LIGHTGBM_AVAILABLE and lgbm_model is not None:
+    acc_lgbm = accuracy_score(Y_test, lgbm_model.predict(X_test))
+    print(f"7. LightGBM Accuracy:            {acc_lgbm}")
+else:
+    acc_lgbm = None
+
+if CATBOOST_AVAILABLE and catboost_model is not None:
+    acc_catboost = accuracy_score(Y_test, catboost_model.predict(X_test))
+    print(f"8. CatBoost Accuracy:            {acc_catboost}")
+else:
+    acc_catboost = None
+
+# Summary comparison table
+print("\n" + "="*60)
+print("📊 FINAL MODEL ACCURACY COMPARISON TABLE")
+print("="*60)
+print(f"{'Model':<25} {'Accuracy':<15} {'Status'}")
+print("-"*60)
+print(f"{'1. Logistic Regression':<25} {acc_lr:<15.4f} {'✓'}")
+print(f"{'2. Decision Tree':<25} {acc_dt:<15.4f} {'✓'}")
+print(f"{'3. SVM':<25} {acc_svm:<15.4f} {'✓'}")
+print(f"{'4. Stacking':<25} {acc_stack:<15.4f} {'✓'}")
+print(f"{'5. Random Forest':<25} {acc_rf:<15.4f} {'✓'}")
+if acc_xgb is not None:
+    print(f"{'6. XGBoost':<25} {acc_xgb:<15.4f} {'✓'}")
+else:
+    print(f"{'6. XGBoost':<25} {'N/A':<15} {'✗ Not Available'}")
+if acc_lgbm is not None:
+    print(f"{'7. LightGBM':<25} {acc_lgbm:<15.4f} {'✓'}")
+else:
+    print(f"{'7. LightGBM':<25} {'N/A':<15} {'✗ Not Available'}")
+if acc_catboost is not None:
+    print(f"{'8. CatBoost':<25} {acc_catboost:<15.4f} {'✓'}")
+else:
+    print(f"{'8. CatBoost':<25} {'N/A':<15} {'✗ Not Available'}")
+print("="*60)
+
+# Find best model
+all_accuracies = {
+    "Logistic Regression": acc_lr,
+    "Decision Tree": acc_dt,
+    "SVM": acc_svm,
+    "Stacking": acc_stack,
+    "Random Forest": acc_rf
+}
+if acc_xgb is not None:
+    all_accuracies["XGBoost"] = acc_xgb
+if acc_lgbm is not None:
+    all_accuracies["LightGBM"] = acc_lgbm
+if acc_catboost is not None:
+    all_accuracies["CatBoost"] = acc_catboost
+
+best_model = max(all_accuracies.items(), key=lambda x: x[1])
+print(f"\n🏆 Best Model: {best_model[0]} with {best_model[1]:.4f} accuracy ({best_model[1]*100:.2f}%)")
 
 import pickle
 

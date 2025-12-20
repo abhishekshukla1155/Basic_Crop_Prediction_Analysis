@@ -1,0 +1,1 @@
+{"accuracy": 0.9887005649717514, "params": {"learning_rate": 0.1, "max_depth": 3, "n_estimators": 200, "num_leaves": 31}, "saved_at": "2025-12-20T18:24:38.980405"}

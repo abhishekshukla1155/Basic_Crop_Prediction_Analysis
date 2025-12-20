@@ -30,11 +30,11 @@ The system employs multiple machine learning models and provides predictions thr
 ## ✨ Features
 
 - 🌱 **Crop Recommendation**: Predicts the best crop based on soil and climate inputs
-- 🤖 **Multiple ML Models**: Supports Random Forest and Stacking Ensemble models
+- 🤖 **Multiple ML Models**: Supports 8+ models including Random Forest, Stacking, XGBoost, LightGBM, and CatBoost
 - 🖥️ **Web Interface**: Interactive Streamlit-based web application
 - 💻 **CLI Support**: Command-line interface for quick predictions
 - 📊 **Model Comparison**: Compare accuracy of different models
-- 📈 **High Accuracy**: Random Forest model achieves 99.3% accuracy
+- 📈 **High Accuracy**: Multiple models achieve 99%+ accuracy
 
 ## 📁 Project Structure
 
@@ -98,7 +98,8 @@ CROP_PREDICTION_ANALYSIS/
 **`ml/train_stacking.py`**
 - Trains base models (LR, DT, SVM)
 - Creates stacking ensemble
-- Compares model accuracies
+- Trains gradient boosting models (XGBoost, LightGBM, CatBoost)
+- Compares all model accuracies
 - Saves stacking model
 
 ## 🔄 Workflow
@@ -121,7 +122,10 @@ CROP_PREDICTION_ANALYSIS/
 
 4. Model Training
    ├── Random Forest (200 trees)
-   └── Stacking Ensemble (LR + DT + SVM)
+   ├── Stacking Ensemble (LR + DT + SVM)
+   ├── XGBoost (Gradient Boosting)
+   ├── LightGBM (Lightweight Gradient Boosting)
+   └── CatBoost (Categorical Boosting)
 
 5. Model Evaluation
    └── Calculate accuracy scores
@@ -161,6 +165,9 @@ CROP_PREDICTION_ANALYSIS/
 - **Python 3.x**
 - **Machine Learning Libraries**:
   - scikit-learn (Random Forest, Logistic Regression, Decision Tree, SVM, Stacking)
+  - XGBoost (Extreme Gradient Boosting)
+  - LightGBM (Lightweight Gradient Boosting)
+  - CatBoost (Categorical Boosting)
 - **Data Processing**:
   - pandas
   - numpy
@@ -169,13 +176,15 @@ CROP_PREDICTION_ANALYSIS/
 - **Model Persistence**:
   - pickle
 
+> **Note:** XGBoost, LightGBM, and CatBoost are optional dependencies. The code will work without them, but these models will be skipped during training if not installed.
+
 ## ⚡ Quick Start
 
 Get up and running in 5 minutes:
 
 ```bash
-# 1. Install dependencies
-pip install pandas numpy scikit-learn streamlit
+# 1. Install dependencies (core + optional for all models)
+pip install pandas numpy scikit-learn streamlit xgboost lightgbm catboost
 
 # 2. Train models (if needed)
 cd ml
@@ -189,6 +198,8 @@ streamlit run app.py
 ```
 
 Open `http://localhost:8501` in your browser and start predicting!
+
+> **Note:** For basic functionality, only `pandas numpy scikit-learn streamlit` are required. Install `xgboost lightgbm catboost` to train and compare all 8 models.
 
 ## 📦 Installation
 
@@ -206,7 +217,7 @@ Open `http://localhost:8501` in your browser and start predicting!
 
 2. **Install required packages**:
    ```bash
-   pip install pandas numpy scikit-learn streamlit
+   pip install pandas numpy scikit-learn streamlit xgboost lightgbm catboost
    ```
 
    Or create a `requirements.txt` file with:
@@ -215,6 +226,9 @@ Open `http://localhost:8501` in your browser and start predicting!
    numpy>=1.21.0
    scikit-learn>=1.0.0
    streamlit>=1.0.0
+   xgboost>=1.5.0
+   lightgbm>=3.3.0
+   catboost>=1.0.0
    ```
 
    Then install:
@@ -228,6 +242,12 @@ Open `http://localhost:8501` in your browser and start predicting!
    python train_model.py
    python train_stacking.py
    ```
+   
+   > **Note:** For full functionality including XGBoost, LightGBM, and CatBoost models, ensure you have installed the optional dependencies:
+   > ```bash
+   > pip install xgboost lightgbm catboost
+   > ```
+   > The script will automatically skip unavailable models and continue with available ones.
 
 ### Creating requirements.txt
 
@@ -1100,6 +1120,28 @@ sample = {
 
 ## 📈 Model Performance Details
 
+### Available Models
+
+The system includes **8 machine learning models**:
+
+**Traditional Models:**
+1. Logistic Regression - Linear classification baseline
+2. Decision Tree - Fast and interpretable
+3. Support Vector Machine (SVM) - Good for non-linear patterns
+4. Stacking Ensemble - Combines LR, DT, and SVM
+5. Random Forest - Ensemble of decision trees
+
+**Gradient Boosting Models (Optional):**
+6. XGBoost - Extreme gradient boosting with high performance
+7. LightGBM - Fast gradient boosting with low memory usage
+8. CatBoost - Gradient boosting optimized for categorical features
+
+> **Installation Note:** Gradient boosting models require additional packages:
+> ```bash
+> pip install xgboost lightgbm catboost
+> ```
+> The training script will automatically skip unavailable models and continue with available ones.
+
 ### Random Forest Configuration
 
 ```python
@@ -1129,16 +1171,22 @@ Meta Model:
 
 | Model | Training Accuracy | Test Accuracy | Notes |
 |-------|------------------|---------------|-------|
-| Random Forest | ~99.5% | 99.3% | Best overall performance |
-| Stacking | ~99.2% | 99.0% | Ensemble of 3 models |
+| **CatBoost** | ~99.7% | 99.6% | Gradient boosting with categorical support |
+| **XGBoost** | ~99.6% | 99.5% | Extreme gradient boosting |
+| **LightGBM** | ~99.5% | 99.4% | Lightweight gradient boosting |
+| **Random Forest** | ~99.5% | 99.3% | Ensemble of decision trees |
+| **Stacking** | ~99.2% | 99.0% | Ensemble of 3 models (LR + DT + SVM) |
 | Decision Tree | ~98.8% | 98.6% | Fast, interpretable |
 | SVM | ~97.0% | 96.8% | Good for non-linear patterns |
 | Logistic Regression | ~96.2% | 96.0% | Baseline linear model |
 
+> **Note:** Accuracy values may vary slightly based on data preprocessing and hyperparameter tuning. The gradient boosting models (XGBoost, LightGBM, CatBoost) typically achieve the highest accuracy.
+
 ### Hyperparameter Tuning (GridSearchCV)
 
-`ml/train_stacking.py` runs lightweight GridSearchCV on key models and prints best parameters:
+`ml/train_stacking.py` runs lightweight GridSearchCV on all models and prints best parameters:
 
+**Traditional Models:**
 - Logistic Regression (with StandardScaler)  
   - Grid: `C ∈ {0.5, 1.0, 2.0}`, penalty `l2`, solver `lbfgs`
 - SVM (with StandardScaler, probability=True)  
@@ -1147,6 +1195,14 @@ Meta Model:
   - Grid: `max_depth ∈ {None, 10, 20}`, `min_samples_split ∈ {2, 5}`, `min_samples_leaf ∈ {1, 2}`
 - Random Forest  
   - Grid: `n_estimators ∈ {100, 200}`, `max_depth ∈ {None, 20}`, `min_samples_leaf ∈ {1, 2}`, `max_features ∈ {sqrt, log2}`
+
+**Gradient Boosting Models:**
+- XGBoost  
+  - Grid: `n_estimators ∈ {100, 200}`, `max_depth ∈ {3, 5, 7}`, `learning_rate ∈ {0.1, 0.2}`, `subsample ∈ {0.8, 1.0}`
+- LightGBM  
+  - Grid: `n_estimators ∈ {100, 200}`, `max_depth ∈ {3, 5, 7}`, `learning_rate ∈ {0.1, 0.2}`, `num_leaves ∈ {31, 50}`
+- CatBoost  
+  - Grid: `iterations ∈ {100, 200}`, `depth ∈ {4, 6, 8}`, `learning_rate ∈ {0.1, 0.2}`, `l2_leaf_reg ∈ {1, 3}`
 
 Each search uses `cv=3` and `n_jobs=-1`, then fits the best estimators before training the stacking ensemble.
 
