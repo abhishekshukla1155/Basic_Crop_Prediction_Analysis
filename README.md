@@ -38,7 +38,6 @@ The system employs multiple machine learning models and provides predictions thr
 
 ## 📁 Project Structure
 
-```
 CROP_PREDICTION_ANALYSIS/
 ├── backend/
 │   ├── main_project.py          # Main CLI application with interactive prompts
@@ -61,7 +60,7 @@ CROP_PREDICTION_ANALYSIS/
 │   ├── stack_model.pkl           # Trained Stacking model (generated)
 │   └── label_encoder.pkl         # Label encoder for crop names (generated)
 └── README.md                     # This file
-```
+
 
 ### File Descriptions
 
@@ -81,7 +80,7 @@ CROP_PREDICTION_ANALYSIS/
 
 #### Frontend Files
 
-**`frontend/app.py`**
+** frontend/app.py **
 - Streamlit web application
 - Multiple sections: Prediction, Comparison, Info, Dataset
 - Interactive input forms
