@@ -266,7 +266,7 @@ pip install -r requirements.txt
 
 ## 🚀 Usage
 
-### Web Application (Recommended)
+### Web Application
 
 The Streamlit web application provides an intuitive interface for crop prediction.
 
