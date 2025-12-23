@@ -239,6 +239,7 @@ Open `http://localhost:8501` in your browser and start predicting!
    ```bash
    cd ml
    python train_model.py
+   pyhton test_model.py
    python train_stacking.py
    ```
    
